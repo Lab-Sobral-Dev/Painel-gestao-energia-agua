@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS ponto (
   matricula TEXT,
   hidrometro TEXT,
   localizacao TEXT,
+  predio_rateio TEXT,
   ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1)),
   UNIQUE (nome, tipo)
 );

@@ -1,4 +1,4 @@
-import type { Dashboard, Fornecedor, Ponto, Tabela, Tipo } from './types';
+import type { Dashboard, Fornecedor, Ponto, Rateio, Tabela, Tipo } from './types';
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
@@ -19,6 +19,7 @@ export interface DadosPonto {
   matricula?: string | null;
   hidrometro?: string | null;
   localizacao?: string | null;
+  predioRateio?: string | null;
 }
 
 export const api = {
@@ -35,6 +36,7 @@ export const api = {
     atualizar: (id: number, nome: string) => req<Fornecedor>(`/api/fornecedores/${id}`, json('PUT', { nome })),
     excluir: (id: number) => req<void>(`/api/fornecedores/${id}`, { method: 'DELETE' }),
   },
+  rateio: (ano: number) => req<Rateio>(`/api/rateio?ano=${ano}`),
   tabela: (ano: number, tipo: Tipo) => req<Tabela>(`/api/lancamentos?ano=${ano}&tipo=${tipo}`),
   salvarValor: (d: { pontoId: number; ano: number; mes: number; fornecedorId: number | null; valorRs: number | null }) =>
     req<void>('/api/lancamentos/valor', json('PUT', d)),

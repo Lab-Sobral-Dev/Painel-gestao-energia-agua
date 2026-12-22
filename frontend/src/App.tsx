@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Cadastros } from './pages/Cadastros';
 import { Dashboard } from './pages/Dashboard';
 import { Lancamentos } from './pages/Lancamentos';
+import { Rateio } from './pages/Rateio';
 
 const ABAS = [
   { id: 'dashboard', rotulo: 'Dashboard' },
   { id: 'lancamentos', rotulo: 'Lançamentos' },
+  { id: 'rateio', rotulo: 'Rateio de produção' },
   { id: 'cadastros', rotulo: 'Cadastros' },
 ] as const;
 
@@ -31,6 +33,7 @@ export function App() {
       </header>
       {aba === 'dashboard' && <Dashboard />}
       {aba === 'lancamentos' && <Lancamentos />}
+      {aba === 'rateio' && <Rateio />}
       {aba === 'cadastros' && <Cadastros />}
     </div>
   );

@@ -5,6 +5,25 @@ import type { Fornecedor, Ponto, Tipo } from '../types';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Erro inesperado');
 
+// Mesmos prédios de backend/src/rateio.ts, que valida o valor enviado.
+const PREDIOS_RATEIO: Record<Tipo, string[]> = {
+  energia: ['BENTO LEÃO 25', 'BENTO LEÃO 25A', 'AREOLINO DE ABREU'],
+  agua: ['BENTO LEÃO 25A', 'AREOLINO DE ABREU'],
+};
+
+function SelecaoPredio({ tipo, valor, onChange }: { tipo: Tipo; valor: string; onChange: (v: string) => void }) {
+  return (
+    <Selecao aria-label="Prédio no rateio" value={valor} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Não entra</option>
+      {PREDIOS_RATEIO[tipo].map((p) => (
+        <option key={p} value={p}>
+          {p}
+        </option>
+      ))}
+    </Selecao>
+  );
+}
+
 type Executar = (acao: () => Promise<unknown>) => Promise<void>;
 
 export function Cadastros() {
@@ -80,6 +99,7 @@ function SecaoPontos({ pontos, executar }: { pontos: Ponto[]; executar: Executar
               <th className="px-3 py-2 font-medium text-slate-600">Matrícula</th>
               <th className="px-3 py-2 font-medium text-slate-600">Hidrômetro</th>
               <th className="px-3 py-2 font-medium text-slate-600">Localização</th>
+              <th className="px-3 py-2 font-medium text-slate-600">Prédio no rateio</th>
               <th className="px-3 py-2 font-medium text-slate-600">Situação</th>
               <th className="px-3 py-2"></th>
             </tr>
@@ -95,6 +115,13 @@ function SecaoPontos({ pontos, executar }: { pontos: Ponto[]; executar: Executar
                   <td className="px-3 py-1.5 text-slate-600">{p.matricula ?? ''}</td>
                   <td className="px-3 py-1.5 text-slate-600">{p.hidrometro ?? ''}</td>
                   <td className="px-3 py-1.5 text-slate-600">{p.localizacao ?? ''}</td>
+                  <td className="px-3 py-1.5">
+                    <SelecaoPredio
+                      tipo={p.tipo}
+                      valor={p.predioRateio ?? ''}
+                      onChange={(v) => executar(() => api.pontos.atualizar(p.id, { predioRateio: v }))}
+                    />
+                  </td>
                   <td className="px-3 py-1.5">
                     <Badge tom={p.ativo ? 'verde' : 'cinza'}>{p.ativo ? 'Ativo' : 'Inativo'}</Badge>
                   </td>
@@ -142,6 +169,7 @@ function EditarPonto({ ponto, aoFechar, executar }: { ponto: Ponto; aoFechar: ()
       <td className="px-3 py-1.5">
         <Campo value={localizacao} onChange={(e) => setLocalizacao(e.target.value)} />
       </td>
+      <td className="px-3 py-1.5 text-slate-600">{ponto.predioRateio ?? 'Não entra'}</td>
       <td></td>
       <td className="space-x-2 px-3 py-1.5 text-right">
         <Botao
