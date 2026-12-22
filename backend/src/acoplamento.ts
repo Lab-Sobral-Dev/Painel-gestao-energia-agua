@@ -21,13 +21,21 @@ export interface ConfigAcoplamento {
   dockingSecret?: string;
   /** Chave de assinatura do cookie. Padrão: derivada do dockingSecret. */
   sessionSecret?: string;
+  /** Logins do AD (minúsculos) que só podem ler: qualquer método fora de GET/HEAD/OPTIONS responde 403. */
+  somenteLeitura?: ReadonlySet<string>;
   frameAncestors: string;
+}
+
+/** `LOGINS_SOMENTE_LEITURA=smousinho,outro`: separador vírgula, sem diferenciar maiúsculas. */
+function loginsDaLista(bruto: string | undefined): ReadonlySet<string> {
+  return new Set((bruto ?? '').split(',').map((l) => l.trim().toLowerCase()).filter(Boolean));
 }
 
 export function configDoAmbiente(env: NodeJS.ProcessEnv = process.env): ConfigAcoplamento {
   return {
     dockingSecret: env.DOCKING_SECRET || undefined,
     sessionSecret: env.SESSION_SECRET || undefined,
+    somenteLeitura: loginsDaLista(env.LOGINS_SOMENTE_LEITURA),
     frameAncestors: env.FRAME_ANCESTORS || FRAME_ANCESTORS_PADRAO,
   };
 }
@@ -128,7 +136,15 @@ export function authRouter(cfg: ConfigAcoplamento): Router {
 export function exigirSessao(cfg: ConfigAcoplamento): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!cfg.dockingSecret) return next();
-    if (lerSessao(req.headers.cookie, cfg)) return next();
+    const login = lerSessao(req.headers.cookie, cfg);
+    if (login) {
+      const escrita = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+      if (escrita && cfg.somenteLeitura?.has(login.toLowerCase())) {
+        res.status(403).json({ erro: 'Seu acesso ao painel é somente leitura.' });
+        return;
+      }
+      return next();
+    }
     res.status(401).json({ erro: 'Sessão ausente. Abra o painel pelo Gestão SBR.' });
   };
 }

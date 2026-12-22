@@ -101,3 +101,56 @@ describe('CSP frame-ancestors', () => {
     expect(res.headers['content-security-policy']).toBe("frame-ancestors 'self' http://gestao.labsobralnet.ind");
   });
 });
+
+describe('logins somente leitura (LOGINS_SOMENTE_LEITURA)', () => {
+  const cfgLeitura: ConfigAcoplamento = { ...cfg, somenteLeitura: new Set(['smousinho']) };
+  const cookieDe = async (app: ReturnType<typeof novoApp>, login: string) => {
+    const t = jwt({ sub: login, produto: PRODUTO, exp: exp() });
+    const sso = await request(app).get(`/api/auth/sso?token=${t}`);
+    return String(sso.headers['set-cookie']).split(';')[0];
+  };
+
+  it('login da lista: leitura passa (GET 200)', async () => {
+    const app = novoApp(cfgLeitura);
+    const cookie = await cookieDe(app, 'smousinho');
+    expect((await request(app).get('/api/pontos').set('Cookie', cookie)).status).toBe(200);
+    expect((await request(app).get('/api/lancamentos?ano=2026&tipo=energia').set('Cookie', cookie)).status).toBe(200);
+  });
+
+  it.each([
+    ['POST', '/api/pontos'],
+    ['PUT', '/api/pontos/1'],
+    ['DELETE', '/api/pontos/1'],
+    ['POST', '/api/fornecedores'],
+    ['PUT', '/api/fornecedores/1'],
+    ['DELETE', '/api/fornecedores/1'],
+    ['PUT', '/api/lancamentos/valor'],
+    ['PUT', '/api/lancamentos/consumo'],
+  ] as const)('login da lista: %s %s → 403 (nada é gravado)', async (metodo, rota) => {
+    const app = novoApp(cfgLeitura);
+    const cookie = await cookieDe(app, 'smousinho');
+    const res = await request(app)[metodo.toLowerCase() as 'post'](rota).set('Cookie', cookie).send({});
+    expect(res.status).toBe(403);
+    expect(res.body.erro).toContain('somente leitura');
+  });
+
+  it('não diferencia maiúsculas no login do token', async () => {
+    const app = novoApp(cfgLeitura);
+    const cookie = await cookieDe(app, 'SMousinho');
+    expect((await request(app).post('/api/pontos').set('Cookie', cookie).send({})).status).toBe(403);
+  });
+
+  it('quem não está na lista continua escrevendo (a validação do corpo responde 400, não 403)', async () => {
+    const app = novoApp(cfgLeitura);
+    const cookie = await cookieDe(app, 'hclaudio');
+    const res = await request(app).post('/api/pontos').set('Cookie', cookie).send({});
+    expect(res.status).not.toBe(403);
+    expect(res.status).toBe(400);
+  });
+
+  it('sem lista configurada, ninguém é limitado', async () => {
+    const app = novoApp(cfg);
+    const cookie = await cookieDe(app, 'smousinho');
+    expect((await request(app).post('/api/pontos').set('Cookie', cookie).send({})).status).toBe(400);
+  });
+});
