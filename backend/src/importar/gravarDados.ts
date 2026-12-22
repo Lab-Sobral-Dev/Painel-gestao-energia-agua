@@ -26,8 +26,11 @@ export function gravarDados(db: Database.Database, ano: number, dados: DadosImpo
     const ex = db.prepare('SELECT id FROM ponto WHERE nome = ? AND tipo = ?').get(nome, tipo) as { id: number } | undefined;
     if (ex) return ex.id;
     resumo.pontosCriados++;
-    const predio = tipo === 'energia' && nome in PERCENTUAIS.energia ? nome : null;
-    return Number(db.prepare('INSERT INTO ponto (nome, tipo, predio_rateio) VALUES (?, ?, ?)').run(nome, tipo, predio).lastInsertRowid);
+    const id = Number(db.prepare('INSERT INTO ponto (nome, tipo) VALUES (?, ?)').run(nome, tipo).lastInsertRowid);
+    if (tipo === 'energia' && nome in PERCENTUAIS.energia) {
+      db.prepare('INSERT INTO ponto_rateio (ponto_id, predio, parte) VALUES (?, ?, 100)').run(id, nome);
+    }
+    return id;
   };
   const fornecedorId = (nome: string): number => {
     const ex = db.prepare('SELECT id FROM fornecedor WHERE nome = ?').get(nome) as { id: number } | undefined;

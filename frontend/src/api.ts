@@ -1,4 +1,4 @@
-import type { Dashboard, Fornecedor, Ponto, Rateio, Tabela, Tipo } from './types';
+import type { Dashboard, Fornecedor, ParteRateio, Ponto, Rateio, Tabela, Tipo } from './types';
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init });
@@ -19,7 +19,7 @@ export interface DadosPonto {
   matricula?: string | null;
   hidrometro?: string | null;
   localizacao?: string | null;
-  predioRateio?: string | null;
+  rateio?: ParteRateio[];
 }
 
 export const api = {

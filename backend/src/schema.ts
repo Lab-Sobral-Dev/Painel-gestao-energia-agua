@@ -6,9 +6,16 @@ CREATE TABLE IF NOT EXISTS ponto (
   matricula TEXT,
   hidrometro TEXT,
   localizacao TEXT,
-  predio_rateio TEXT,
   ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1)),
   UNIQUE (nome, tipo)
+);
+
+-- Um ponto pode atender mais de um prédio; "parte" é a fatia do valor dele que cabe a cada um.
+CREATE TABLE IF NOT EXISTS ponto_rateio (
+  ponto_id INTEGER NOT NULL REFERENCES ponto(id) ON DELETE CASCADE,
+  predio TEXT NOT NULL,
+  parte REAL NOT NULL CHECK (parte > 0 AND parte <= 100),
+  PRIMARY KEY (ponto_id, predio)
 );
 
 CREATE TABLE IF NOT EXISTS fornecedor (

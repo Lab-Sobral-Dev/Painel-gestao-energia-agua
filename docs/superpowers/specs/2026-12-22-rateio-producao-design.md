@@ -26,9 +26,9 @@ Aba "Rateio de produção", com filtro de ano. Duas tabelas (energia e água): p
 
 ## Cadastros
 
-Cada ponto ganha o campo "Prédio no rateio". Energia: Bento Leão 25, Bento Leão 25A, Areolino de Abreu ou "não entra". Água: Bento Leão 25A, Areolino de Abreu ou "não entra".
+Cada ponto marca em quais prédios entra ("Prédios no rateio"), podendo ser mais de um. Com mais de um, o usuário informa a parte do valor que cabe a cada prédio, somando 100% (a tela sugere partes iguais). Nenhum marcado: não entra. Energia: Bento Leão 25, Bento Leão 25A, Areolino de Abreu. Água: Bento Leão 25A, Areolino de Abreu.
 
-Os três pontos de energia já existentes são preenchidos automaticamente pelo nome. Os setores de água começam em "não entra" e são escolhidos pelo usuário.
+Os três pontos de energia já existentes são preenchidos automaticamente pelo nome. Os setores de água começam sem prédio.
 
 ## Abordagens consideradas
 
@@ -38,7 +38,8 @@ Os três pontos de energia já existentes são preenchidos automaticamente pelo 
 
 ## Técnico
 
-- Coluna nova `ponto.predio_rateio` (texto, opcional), adicionada a bancos existentes sem perder dados.
+- Tabela `ponto_rateio` (ponto, prédio, parte). Bancos com a coluna antiga `ponto.predio_rateio` têm as escolhas levadas para a tabela (parte 100%) e a coluna removida.
+- No mês, o valor do prédio é a soma de (valor do ponto × parte); sobre ela se aplica a porcentagem do prédio.
 - Porcentagens em um único lugar no backend. Não são editáveis pela tela.
 - Rota `GET /api/rateio?ano=`, reaproveitando o cálculo da tabela anual.
 - Testes no backend para o cálculo, os meses vazios e a atualização do banco.

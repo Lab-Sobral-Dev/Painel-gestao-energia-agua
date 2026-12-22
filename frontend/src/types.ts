@@ -1,6 +1,10 @@
 export type Tipo = 'energia' | 'agua';
 export type Celula = number | null;
 
+export interface ParteRateio {
+  predio: string;
+  parte: number;
+}
 export interface Ponto {
   id: number;
   nome: string;
@@ -8,7 +12,7 @@ export interface Ponto {
   matricula: string | null;
   hidrometro: string | null;
   localizacao: string | null;
-  predioRateio: string | null;
+  rateio: ParteRateio[];
   ativo: boolean;
 }
 export interface Fornecedor {

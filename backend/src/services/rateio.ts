@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { arredondar, somar, type Celula } from '../calc';
 import { PERCENTUAIS } from '../rateio';
+import { lerRateios } from './pontoRateio';
 import { montarTabela, type Tipo } from './tabela';
 
 export interface BlocoRateio {
@@ -15,22 +16,21 @@ const porMes = (f: (i: number) => Celula): Celula[] => Array.from({ length: 12 }
 
 function montarBloco(db: Database.Database, ano: number, tipo: Tipo): BlocoRateio {
   const pontos = montarTabela(db, ano, tipo).linhas;
-  const predios = new Map(
-    (db.prepare('SELECT id, predio_rateio FROM ponto WHERE tipo = ?').all(tipo) as { id: number; predio_rateio: string | null }[]).map(
-      (p) => [p.id, p.predio_rateio],
-    ),
-  );
+  const rateios = lerRateios(db);
 
   const linhas = Object.entries(PERCENTUAIS[tipo]).map(([predio, percentual]) => {
-    const doPredio = pontos.filter((p) => predios.get(p.pontoId) === predio);
+    const doPredio = pontos.flatMap((p) => {
+      const parte = rateios.get(p.pontoId)?.find((r) => r.predio === predio)?.parte;
+      return parte === undefined ? [] : [{ valores: p.totalValor, parte }];
+    });
     const meses = porMes((i) => {
-      const valor = somar(doPredio.map((p) => p.totalValor[i]));
+      const valor = somar(doPredio.map(({ valores, parte }) => (valores[i] === null ? null : (valores[i] * parte) / 100)));
       return valor === null ? null : arredondar((valor * percentual) / 100);
     });
     return { predio, percentual, meses, total: somar(meses) };
   });
   const total = porMes((i) => somar(linhas.map((l) => l.meses[i])));
-  const fora = pontos.filter((p) => !predios.get(p.pontoId) && p.totalValor.some((v) => v !== null)).map((p) => p.nome);
+  const fora = pontos.filter((p) => !rateios.has(p.pontoId) && p.totalValor.some((v) => v !== null)).map((p) => p.nome);
 
   return { linhas, total, totalAno: somar(total), fora };
 }

@@ -92,7 +92,7 @@ function Tabela({ titulo, bloco }: { titulo: string; bloco: BlocoRateio }) {
         </table>
       </div>
       {bloco.fora.length > 0 && (
-        <Aviso tom="alerta">Fora do rateio: {bloco.fora.join(', ')}. Para incluir, escolha o prédio na aba Cadastros.</Aviso>
+        <Aviso tom="alerta">Fora do rateio: {bloco.fora.join(', ')}. Para incluir, escolha os prédios na aba Cadastros.</Aviso>
       )}
     </Cartao>
   );

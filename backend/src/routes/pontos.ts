@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { AppError, idDe } from '../errors';
-import { PERCENTUAIS } from '../rateio';
+import { gravarRateio, lerRateios, rateioSchema, validarRateio } from '../services/pontoRateio';
 
 const tipoSchema = z.enum(['energia', 'agua']);
 const texto = z.string().trim().min(1, 'Obrigatório');
@@ -13,7 +13,7 @@ const opcional = z
   .nullable()
   .optional();
 
-const criarSchema = z.object({ nome: texto, tipo: tipoSchema, matricula: opcional, hidrometro: opcional, localizacao: opcional, predioRateio: opcional });
+const criarSchema = z.object({ nome: texto, tipo: tipoSchema, matricula: opcional, hidrometro: opcional, localizacao: opcional, rateio: rateioSchema.optional() });
 const atualizarSchema = criarSchema.omit({ tipo: true }).partial().extend({ ativo: z.boolean().optional() });
 
 interface Linha {
@@ -23,16 +23,12 @@ interface Linha {
   matricula: string | null;
   hidrometro: string | null;
   localizacao: string | null;
-  predio_rateio: string | null;
   ativo: number;
 }
 
-const paraApi = ({ predio_rateio, ...r }: Linha) => ({ ...r, predioRateio: predio_rateio, ativo: r.ativo === 1 });
-
-function validarPredio(tipo: Linha['tipo'], predio: string | null) {
-  if (predio !== null && !Object.hasOwn(PERCENTUAIS[tipo], predio)) {
-    throw new AppError(400, 'Prédio do rateio inválido para este tipo de ponto');
-  }
+function paraApi(db: Database.Database, linhas: Linha[]) {
+  const rateios = lerRateios(db);
+  return linhas.map((r) => ({ ...r, ativo: r.ativo === 1, rateio: rateios.get(r.id) ?? [] }));
 }
 
 function buscar(db: Database.Database, id: number): Linha {
@@ -48,16 +44,21 @@ export function pontosRouter(db: Database.Database) {
     const rows = req.query.tipo
       ? db.prepare('SELECT * FROM ponto WHERE tipo = ? ORDER BY nome').all(tipoSchema.parse(req.query.tipo))
       : db.prepare('SELECT * FROM ponto ORDER BY tipo, nome').all();
-    res.json((rows as Linha[]).map(paraApi));
+    res.json(paraApi(db, rows as Linha[]));
   });
 
   r.post('/', (req, res) => {
     const d = criarSchema.parse(req.body);
-    validarPredio(d.tipo, d.predioRateio ?? null);
-    const info = db
-      .prepare('INSERT INTO ponto (nome, tipo, matricula, hidrometro, localizacao, predio_rateio) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(d.nome, d.tipo, d.matricula ?? null, d.hidrometro ?? null, d.localizacao ?? null, d.predioRateio ?? null);
-    res.status(201).json(paraApi(buscar(db, Number(info.lastInsertRowid))));
+    validarRateio(d.tipo, d.rateio ?? []);
+    const id = db.transaction(() => {
+      const info = db
+        .prepare('INSERT INTO ponto (nome, tipo, matricula, hidrometro, localizacao) VALUES (?, ?, ?, ?, ?)')
+        .run(d.nome, d.tipo, d.matricula ?? null, d.hidrometro ?? null, d.localizacao ?? null);
+      const novoId = Number(info.lastInsertRowid);
+      gravarRateio(db, novoId, d.rateio ?? []);
+      return novoId;
+    })();
+    res.status(201).json(paraApi(db, [buscar(db, id)])[0]);
   });
 
   r.put('/:id', (req, res) => {
@@ -69,21 +70,20 @@ export function pontosRouter(db: Database.Database) {
     if (d.matricula !== undefined) novo.matricula = d.matricula;
     if (d.hidrometro !== undefined) novo.hidrometro = d.hidrometro;
     if (d.localizacao !== undefined) novo.localizacao = d.localizacao;
-    if (d.predioRateio !== undefined) {
-      validarPredio(atual.tipo, d.predioRateio);
-      novo.predio_rateio = d.predioRateio;
-    }
+    if (d.rateio !== undefined) validarRateio(atual.tipo, d.rateio);
     if (d.ativo !== undefined) novo.ativo = d.ativo ? 1 : 0;
-    db.prepare('UPDATE ponto SET nome = ?, matricula = ?, hidrometro = ?, localizacao = ?, ativo = ?, predio_rateio = ? WHERE id = ?').run(
-      novo.nome,
-      novo.matricula,
-      novo.hidrometro,
-      novo.localizacao,
-      novo.ativo,
-      novo.predio_rateio,
-      id,
-    );
-    res.json(paraApi(buscar(db, id)));
+    db.transaction(() => {
+      if (d.rateio !== undefined) gravarRateio(db, id, d.rateio);
+      db.prepare('UPDATE ponto SET nome = ?, matricula = ?, hidrometro = ?, localizacao = ?, ativo = ? WHERE id = ?').run(
+        novo.nome,
+        novo.matricula,
+        novo.hidrometro,
+        novo.localizacao,
+        novo.ativo,
+        id,
+      );
+    })();
+    res.json(paraApi(db, [buscar(db, id)])[0]);
   });
 
   r.delete('/:id', (req, res) => {
