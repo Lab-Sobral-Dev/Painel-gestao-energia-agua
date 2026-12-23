@@ -47,6 +47,7 @@ O painel abre dentro do Gestão SBR (Central de Relatórios › Manutenção ›
 - `SESSION_SECRET` (opcional): chave do cookie de sessão; por padrão é derivada do `DOCKING_SECRET`.
 - O cookie de sessão é `SameSite=None; Secure` (o painel roda em iframe de outro site), então **precisa ser servido por HTTPS** (no .214, vhost `:443` com o wildcard `*.labsobralnet.ind`).
 - `FRAME_ANCESTORS` (opcional): sobrescreve o `frame-ancestors` do CSP; o padrão libera `gestao.labsobralnet.ind` e `gestao.laboratoriosobral.com.br`.
+- `LOGINS_SOMENTE_LEITURA` (opcional): logins do AD, separados por vírgula (ex.: `smousinho`), que só consultam o painel. Para esses logins qualquer método diferente de GET/HEAD/OPTIONS em `/api` responde 403 e nada é gravado. Vazio ou ausente: ninguém é limitado. Depois de mudar a lista, recriar o container.
 - O `token` precisa ter `produto = painel-energia-agua` e `sub` = login AD.
 
 Docker (o `.214` usa o auto-deploy do Gestão, que chama `docker build` e `docker run`):
