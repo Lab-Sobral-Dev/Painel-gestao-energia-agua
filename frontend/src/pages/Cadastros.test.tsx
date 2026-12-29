@@ -21,7 +21,7 @@ const producao: Ponto = {
 };
 
 describe('Cadastros: prédios no rateio', () => {
-  it('marca dois prédios, só salva quando soma 100% e envia as partes', async () => {
+  it('sugere a porcentagem do prédio e aceita soma acima de 100%', async () => {
     vi.mocked(api.pontos.listar).mockResolvedValue([producao]);
     vi.mocked(api.fornecedores.listar).mockResolvedValue([]);
     render(<Cadastros />);
@@ -30,20 +30,20 @@ describe('Cadastros: prédios no rateio', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'BENTO LEÃO 25A' }));
     const parteA = screen.getByRole('spinbutton', { name: 'Parte de BENTO LEÃO 25A' }) as HTMLInputElement;
     const parteB = screen.getByRole('spinbutton', { name: 'Parte de AREOLINO DE ABREU' }) as HTMLInputElement;
-    expect([parteA.value, parteB.value]).toEqual(['50', '50']);
+    expect([parteA.value, parteB.value]).toEqual(['100', '100']);
 
     const salvar = screen.getByRole('button', { name: 'Salvar rateio' }) as HTMLButtonElement;
-    await userEvent.clear(parteA);
-    await userEvent.type(parteA, '80');
+    await userEvent.clear(parteB);
+    await userEvent.type(parteB, '101');
     expect(salvar.disabled).toBe(true);
     await userEvent.clear(parteB);
-    await userEvent.type(parteB, '20');
+    await userEvent.type(parteB, '30');
     await userEvent.click(salvar);
 
     expect(api.pontos.atualizar).toHaveBeenCalledWith(4, {
       rateio: [
-        { predio: 'BENTO LEÃO 25A', parte: 80 },
-        { predio: 'AREOLINO DE ABREU', parte: 20 },
+        { predio: 'BENTO LEÃO 25A', parte: 100 },
+        { predio: 'AREOLINO DE ABREU', parte: 30 },
       ],
     });
   });

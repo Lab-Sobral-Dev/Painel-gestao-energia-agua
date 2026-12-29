@@ -28,7 +28,7 @@ export function gravarDados(db: Database.Database, ano: number, dados: DadosImpo
     resumo.pontosCriados++;
     const id = Number(db.prepare('INSERT INTO ponto (nome, tipo) VALUES (?, ?)').run(nome, tipo).lastInsertRowid);
     if (tipo === 'energia' && nome in PERCENTUAIS.energia) {
-      db.prepare('INSERT INTO ponto_rateio (ponto_id, predio, parte) VALUES (?, ?, 100)').run(id, nome);
+      db.prepare('INSERT INTO ponto_rateio (ponto_id, predio, parte) VALUES (?, ?, ?)').run(id, nome, PERCENTUAIS.energia[nome]);
     }
     return id;
   };

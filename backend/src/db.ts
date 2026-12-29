@@ -9,8 +9,23 @@ export function openDb(file: string): Database.Database {
   db.transaction(() => {
     db.exec(SCHEMA);
     if (!jaTinhaRateio) preencherRateio(db);
+    converterPartes(db);
   })();
   return db;
+}
+
+// Até a versão 0, "parte" era a fatia do ponto entre os prédios e a porcentagem do prédio vinha
+// por cima. Agora "parte" já é o resultado; a conversão mantém os valores que a tela mostrava.
+function converterPartes(db: Database.Database) {
+  if ((db.pragma('user_version', { simple: true }) as number) >= 1) return;
+  const converter = db.prepare(
+    `UPDATE ponto_rateio SET parte = ROUND(parte * ? / 100, 4)
+     WHERE predio = ? AND ponto_id IN (SELECT id FROM ponto WHERE tipo = ?)`,
+  );
+  for (const [tipo, predios] of Object.entries(PERCENTUAIS)) {
+    for (const [predio, percentual] of Object.entries(predios)) converter.run(percentual, predio, tipo);
+  }
+  db.pragma('user_version = 1');
 }
 
 // Roda só quando a tabela é criada, para não desfazer o que for escolhido depois no Cadastros.

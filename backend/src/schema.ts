@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS ponto (
   UNIQUE (nome, tipo)
 );
 
--- Um ponto pode atender mais de um prédio; "parte" é a fatia do valor dele que cabe a cada um.
+-- Um ponto pode atender mais de um prédio; "parte" é a porcentagem do valor dele que vai para
+-- a produção naquele prédio. Os prédios são independentes: juntos podem passar de 100.
 CREATE TABLE IF NOT EXISTS ponto_rateio (
   ponto_id INTEGER NOT NULL REFERENCES ponto(id) ON DELETE CASCADE,
   predio TEXT NOT NULL,

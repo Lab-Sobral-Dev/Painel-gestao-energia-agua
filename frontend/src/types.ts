@@ -48,7 +48,7 @@ export interface Dashboard {
   porPontoMensal: { pontoId: number; nome: string; valor: Celula[]; consumo: Celula[] }[];
 }
 export interface BlocoRateio {
-  linhas: { predio: string; percentual: number; meses: Celula[]; total: Celula }[];
+  linhas: { predio: string; percentual: number | null; meses: Celula[]; total: Celula }[];
   total: Celula[];
   totalAno: Celula;
   fora: string[];

@@ -66,7 +66,7 @@ function Tabela({ titulo, bloco }: { titulo: string; bloco: BlocoRateio }) {
                 <th scope="row" className="whitespace-nowrap px-1.5 py-1.5 text-left font-medium text-slate-800">
                   {l.predio}
                 </th>
-                <td className={`${numero} text-slate-500`}>{l.percentual}%</td>
+                <td className={`${numero} text-slate-500`}>{l.percentual === null ? 'varia' : `${l.percentual.toLocaleString('pt-BR')}%`}</td>
                 {l.meses.map((v, i) => (
                   <td key={i} className={`${numero} text-slate-700`}>
                     {formatNumero(v)}

@@ -5,18 +5,11 @@ import type { Fornecedor, ParteRateio, Ponto, Tipo } from '../types';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Erro inesperado');
 
-// Mesmos prédios de backend/src/rateio.ts, que valida o valor enviado.
-const PREDIOS_RATEIO: Record<Tipo, string[]> = {
-  energia: ['BENTO LEÃO 25', 'BENTO LEÃO 25A', 'AREOLINO DE ABREU'],
-  agua: ['BENTO LEÃO 25A', 'AREOLINO DE ABREU'],
+// Mesmos prédios e porcentagens padrão de backend/src/rateio.ts.
+const PREDIOS_RATEIO: Record<Tipo, Record<string, number>> = {
+  energia: { 'BENTO LEÃO 25': 30, 'BENTO LEÃO 25A': 100, 'AREOLINO DE ABREU': 20 },
+  agua: { 'BENTO LEÃO 25A': 100, 'AREOLINO DE ABREU': 30 },
 };
-
-// Divide 100% igualmente; a sobra do arredondamento fica no primeiro.
-function dividirIgual(predios: string[]): Record<string, string> {
-  const base = Math.floor(10000 / predios.length) / 100;
-  const sobra = Math.round((100 - base * predios.length) * 100) / 100;
-  return Object.fromEntries(predios.map((p, i) => [p, String(i === 0 ? Math.round((base + sobra) * 100) / 100 : base)]));
-}
 
 function EditorRateio({ ponto, salvar }: { ponto: Ponto; salvar: (rateio: ParteRateio[]) => void }) {
   const [partes, setPartes] = useState<Record<string, string> | null>(null);
@@ -30,10 +23,15 @@ function EditorRateio({ ponto, salvar }: { ponto: Ponto; salvar: (rateio: ParteR
     );
   }
 
-  const opcoes = PREDIOS_RATEIO[ponto.tipo];
+  const padrao = PREDIOS_RATEIO[ponto.tipo];
+  const opcoes = Object.keys(padrao);
   const rateio = opcoes.filter((p) => p in partes).map((predio) => ({ predio, parte: Number(partes[predio]) }));
-  const soma = Math.round(rateio.reduce((s, r) => s + r.parte, 0) * 100) / 100;
-  const valido = rateio.length === 0 || (soma === 100 && rateio.every((r) => r.parte > 0));
+  const valido = rateio.every((r) => r.parte > 0 && r.parte <= 100);
+
+  function marcar(predio: string, marcado: boolean) {
+    const { [predio]: _, ...resto } = partes!;
+    setPartes(marcado ? { ...resto, [predio]: String(padrao[predio]) } : resto);
+  }
 
   return (
     <div className="space-y-2">
@@ -44,7 +42,7 @@ function EditorRateio({ ponto, salvar }: { ponto: Ponto; salvar: (rateio: ParteR
               type="checkbox"
               className="accent-orange-600"
               checked={predio in partes}
-              onChange={(e) => setPartes(dividirIgual(opcoes.filter((p) => (p === predio ? e.target.checked : p in partes))))}
+              onChange={(e) => marcar(predio, e.target.checked)}
             />
             {predio}
           </label>
@@ -66,7 +64,7 @@ function EditorRateio({ ponto, salvar }: { ponto: Ponto; salvar: (rateio: ParteR
         </div>
       ))}
       <p className={`text-xs ${valido ? 'text-slate-500' : 'text-red-700'}`}>
-        {rateio.length === 0 ? 'Nenhum marcado: não entra no rateio.' : `Soma: ${soma.toLocaleString('pt-BR')}% (precisa ser 100%)`}
+        {rateio.length === 0 ? 'Nenhum marcado: não entra no rateio.' : 'Porcentagem que vai para a produção, até 100 em cada prédio.'}
       </p>
       <div className="flex gap-2">
         <Botao

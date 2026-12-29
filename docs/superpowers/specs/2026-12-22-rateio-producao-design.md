@@ -8,7 +8,7 @@ Aba nova no painel que mostra, mês a mês, a parte dos custos de energia e águ
 
 ## Regra
 
-Valor no rateio = total do mês do prédio × porcentagem.
+Valor no rateio = soma de (total do mês do ponto × porcentagem do ponto naquele prédio). A tabela abaixo é a porcentagem padrão.
 
 | Prédio | Energia | Água |
 |---|---|---|
@@ -26,7 +26,7 @@ Aba "Rateio de produção", com filtro de ano. Duas tabelas (energia e água): p
 
 ## Cadastros
 
-Cada ponto marca em quais prédios entra ("Prédios no rateio"), podendo ser mais de um. Com mais de um, o usuário informa a parte do valor que cabe a cada prédio, somando 100% (a tela sugere partes iguais). Nenhum marcado: não entra. Energia: Bento Leão 25, Bento Leão 25A, Areolino de Abreu. Água: Bento Leão 25A, Areolino de Abreu.
+Cada ponto marca em quais prédios entra ("Prédios no rateio"), podendo ser mais de um. Para cada um, informa a porcentagem que vai para a produção, até 100 (a tela sugere a padrão do prédio). Os prédios são independentes: juntos podem passar de 100%. Na aba Rateio, a coluna % mostra "varia" quando os pontos de um prédio usam porcentagens diferentes. Nenhum marcado: não entra. Energia: Bento Leão 25, Bento Leão 25A, Areolino de Abreu. Água: Bento Leão 25A, Areolino de Abreu.
 
 Os três pontos de energia já existentes são preenchidos automaticamente pelo nome. Os setores de água começam sem prédio.
 
@@ -38,9 +38,9 @@ Os três pontos de energia já existentes são preenchidos automaticamente pelo 
 
 ## Técnico
 
-- Tabela `ponto_rateio` (ponto, prédio, parte). Bancos com a coluna antiga `ponto.predio_rateio` têm as escolhas levadas para a tabela (parte 100%) e a coluna removida.
-- No mês, o valor do prédio é a soma de (valor do ponto × parte); sobre ela se aplica a porcentagem do prédio.
-- Porcentagens em um único lugar no backend. Não são editáveis pela tela.
+- Tabela `ponto_rateio` (ponto, prédio, parte = porcentagem para a produção). Partes gravadas na regra anterior (divisão de 100% entre prédios) são convertidas uma única vez, multiplicando pela porcentagem do prédio. Bancos com a coluna antiga `ponto.predio_rateio` têm as escolhas levadas para a tabela (parte 100%) e a coluna removida.
+- No mês, o valor do prédio é a soma de (valor do ponto × parte).
+- Porcentagens padrão no backend (repetidas na tela Cadastros).
 - Rota `GET /api/rateio?ano=`, reaproveitando o cálculo da tabela anual.
 - Testes no backend para o cálculo, os meses vazios e a atualização do banco.
 

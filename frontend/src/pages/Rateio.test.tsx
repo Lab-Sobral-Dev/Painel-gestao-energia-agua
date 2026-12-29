@@ -25,4 +25,12 @@ describe('Rateio', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
     expect(screen.getByText(/Fora do rateio: MANUTENÇÃO/)).toBeTruthy();
   });
+
+  it('avisa quando a porcentagem varia entre os setores do prédio', async () => {
+    const misto = bloco(100, []);
+    misto.linhas[0].percentual = null;
+    vi.mocked(api.rateio).mockResolvedValue({ ano: 2026, energia: misto, agua: bloco(null, []) });
+    render(<Rateio />);
+    expect(await screen.findByText('varia')).toBeTruthy();
+  });
 });

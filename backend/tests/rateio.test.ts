@@ -17,10 +17,10 @@ const lancar = (db: Db, pontoId: number, mes: number, valor: number, fornecedorI
     .run(pontoId, mes, fornecedorId, valor);
 
 describe('GET /api/rateio', () => {
-  it('aplica a porcentagem do prédio sobre a soma dos fornecedores', async () => {
+  it('aplica a porcentagem do ponto sobre a soma dos fornecedores', async () => {
     const { app, db } = novoAmbiente();
     const id = criarPonto(db, 'BENTO LEÃO 25', 'energia');
-    noPredio(db, id, 'BENTO LEÃO 25');
+    noPredio(db, id, 'BENTO LEÃO 25', 30);
     lancar(db, id, 1, 1000, criarFornecedor(db, 'A'));
     lancar(db, id, 1, 500.55, criarFornecedor(db, 'B'));
     const { body } = await request(app).get('/api/rateio?ano=2026');
@@ -37,8 +37,8 @@ describe('GET /api/rateio', () => {
     const a = criarPonto(db, 'PRODUÇÃO', 'agua');
     const b = criarPonto(db, 'ADM', 'agua');
     const c = criarPonto(db, 'MANUTENÇÃO', 'agua');
-    noPredio(db, a, 'AREOLINO DE ABREU');
-    noPredio(db, b, 'AREOLINO DE ABREU');
+    noPredio(db, a, 'AREOLINO DE ABREU', 30);
+    noPredio(db, b, 'AREOLINO DE ABREU', 30);
     db.prepare('UPDATE ponto SET ativo = 0 WHERE id = ?').run(b);
     lancar(db, a, 2, 100);
     lancar(db, b, 2, 200);
@@ -51,16 +51,24 @@ describe('GET /api/rateio', () => {
     expect(body.agua.fora).toEqual(['MANUTENÇÃO']);
   });
 
-  it('divide um setor entre dois prédios pela parte informada', async () => {
+  it('conta cada prédio em separado, mesmo somando mais de 100%', async () => {
     const { app, db } = novoAmbiente();
     const id = criarPonto(db, 'PRODUÇÃO', 'agua');
-    noPredio(db, id, 'BENTO LEÃO 25A', 80);
-    noPredio(db, id, 'AREOLINO DE ABREU', 20);
-    lancar(db, id, 1, 5885.3);
+    noPredio(db, id, 'BENTO LEÃO 25A', 100);
+    noPredio(db, id, 'AREOLINO DE ABREU', 30);
+    lancar(db, id, 1, 1000);
     const { body } = await request(app).get('/api/rateio?ano=2026');
-    expect(body.agua.linhas.map((l: { total: number }) => l.total)).toEqual([4708.24, 353.12]);
-    expect(body.agua.total[0]).toBe(5061.36);
+    expect(body.agua.linhas.map((l: { total: number }) => l.total)).toEqual([1000, 300]);
+    expect(body.agua.total[0]).toBe(1300);
     expect(body.agua.fora).toEqual([]);
+  });
+
+  it('não mostra porcentagem única quando os setores do prédio usam porcentagens diferentes', async () => {
+    const { app, db } = novoAmbiente();
+    noPredio(db, criarPonto(db, 'PRODUÇÃO', 'agua'), 'AREOLINO DE ABREU', 30);
+    noPredio(db, criarPonto(db, 'ADM', 'agua'), 'AREOLINO DE ABREU', 50);
+    const { body } = await request(app).get('/api/rateio?ano=2026');
+    expect(body.agua.linhas.map((l: { percentual: number | null }) => l.percentual)).toEqual([100, null]);
   });
 
   it('rejeita ano inválido', async () => {
@@ -87,7 +95,7 @@ describe('prédios do rateio em /api/pontos', () => {
   });
 
   it.each([
-    ['soma diferente de 100', [{ predio: 'BENTO LEÃO 25A', parte: 80 }]],
+    ['parte acima de 100', [{ predio: 'BENTO LEÃO 25A', parte: 101 }]],
     ['prédio repetido', [metade[0], metade[0]]],
     ['prédio que não vale para o tipo', [{ predio: 'BENTO LEÃO 25', parte: 100 }]],
     ['parte zerada', [{ predio: 'BENTO LEÃO 25A', parte: 100 }, { predio: 'AREOLINO DE ABREU', parte: 0 }]],
@@ -96,6 +104,17 @@ describe('prédios do rateio em /api/pontos', () => {
     const { body } = await request(app).post('/api/pontos').send({ nome: 'ADM', tipo: 'agua', rateio: metade });
     expect((await request(app).put(`/api/pontos/${body.id}`).send({ rateio })).status).toBe(400);
     expect((await request(app).get('/api/pontos')).body[0].rateio).toEqual(metade);
+  });
+
+  it('aceita prédios que juntos passam de 100%', async () => {
+    const { app } = novoAmbiente();
+    const rateio = [
+      { predio: 'BENTO LEÃO 25A', parte: 100 },
+      { predio: 'AREOLINO DE ABREU', parte: 30 },
+    ];
+    const r = await request(app).post('/api/pontos').send({ nome: 'ADM', tipo: 'agua', rateio });
+    expect(r.status).toBe(201);
+    expect(r.body.rateio).toEqual(rateio);
   });
 
   it('exclui ponto sem lançamentos mesmo com prédios marcados', async () => {
@@ -127,7 +146,7 @@ describe('banco antigo', () => {
     const sql = `${BASE} INSERT INTO ponto (nome, tipo) VALUES ('AREOLINO DE ABREU', 'energia'), ('AREOLINO DE ABREU', 'agua');`;
     comBancoAntigo(sql, (arquivo) => {
       let db = openDb(arquivo);
-      expect(ler(db)).toEqual([{ ponto_id: 1, predio: 'AREOLINO DE ABREU', parte: 100 }]);
+      expect(ler(db)).toEqual([{ ponto_id: 1, predio: 'AREOLINO DE ABREU', parte: 20 }]);
       db.prepare('DELETE FROM ponto_rateio').run();
       db.close();
       db = openDb(arquivo);
@@ -136,12 +155,29 @@ describe('banco antigo', () => {
     });
   });
 
+  it('com partes divididas: converte para a porcentagem final uma única vez', () => {
+    const sql = `${BASE} CREATE TABLE ponto_rateio (ponto_id INTEGER, predio TEXT, parte REAL, PRIMARY KEY (ponto_id, predio));
+      INSERT INTO ponto (nome, tipo) VALUES ('PRODUÇÃO', 'agua');
+      INSERT INTO ponto_rateio VALUES (1, 'AREOLINO DE ABREU', 20), (1, 'BENTO LEÃO 25A', 80);`;
+    comBancoAntigo(sql, (arquivo) => {
+      const esperado = [
+        { ponto_id: 1, predio: 'AREOLINO DE ABREU', parte: 6 },
+        { ponto_id: 1, predio: 'BENTO LEÃO 25A', parte: 80 },
+      ];
+      for (let i = 0; i < 2; i++) {
+        const db = openDb(arquivo);
+        expect(db.prepare('SELECT ponto_id, predio, parte FROM ponto_rateio ORDER BY predio').all()).toEqual(esperado);
+        db.close();
+      }
+    });
+  });
+
   it('com um prédio por ponto: leva as escolhas para a tabela nova e remove a coluna', () => {
     const sql = `${BASE} ALTER TABLE ponto ADD COLUMN predio_rateio TEXT;
       INSERT INTO ponto (nome, tipo, predio_rateio) VALUES ('PRODUÇÃO', 'agua', 'AREOLINO DE ABREU'), ('BENTO LEÃO 25', 'energia', NULL);`;
     comBancoAntigo(sql, (arquivo) => {
       const db = openDb(arquivo);
-      expect(ler(db)).toEqual([{ ponto_id: 1, predio: 'AREOLINO DE ABREU', parte: 100 }]);
+      expect(ler(db)).toEqual([{ ponto_id: 1, predio: 'AREOLINO DE ABREU', parte: 30 }]);
       const colunas = (db.pragma('table_info(ponto)') as { name: string }[]).map((c) => c.name);
       expect(colunas).not.toContain('predio_rateio');
       db.close();

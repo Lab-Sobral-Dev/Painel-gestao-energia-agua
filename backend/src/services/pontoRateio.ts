@@ -13,9 +13,6 @@ export function validarRateio(tipo: Tipo, partes: PartesRateio) {
     throw new AppError(400, 'Prédio do rateio inválido para este tipo de ponto');
   }
   if (new Set(partes.map((p) => p.predio)).size !== partes.length) throw new AppError(400, 'Prédio do rateio repetido');
-  if (partes.length && Math.abs(partes.reduce((s, p) => s + p.parte, 0) - 100) > 0.001) {
-    throw new AppError(400, 'As partes dos prédios precisam somar 100%');
-  }
 }
 
 export function gravarRateio(db: Database.Database, pontoId: number, partes: PartesRateio) {
