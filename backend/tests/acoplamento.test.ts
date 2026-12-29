@@ -154,3 +154,33 @@ describe('logins somente leitura (LOGINS_SOMENTE_LEITURA)', () => {
     expect((await request(app).post('/api/pontos').set('Cookie', cookie).send({})).status).toBe(400);
   });
 });
+
+describe('rateio atrás do acoplamento', () => {
+  const cfgLeitura: ConfigAcoplamento = { ...cfg, somenteLeitura: new Set(['smousinho']) };
+  const cookieDe = async (app: ReturnType<typeof novoApp>, login: string) => {
+    const t = jwt({ sub: login, produto: PRODUTO, exp: exp() });
+    const sso = await request(app).get(`/api/auth/sso?token=${t}`);
+    return String(sso.headers['set-cookie']).split(';')[0];
+  };
+
+  it('GET /api/rateio sem sessão → 401', async () => {
+    expect((await request(novoApp()).get('/api/rateio?ano=2026')).status).toBe(401);
+  });
+
+  it('login somente leitura consulta o rateio, mas não altera o rateio de um ponto', async () => {
+    const app = novoApp(cfgLeitura);
+    const editor = await cookieDe(app, 'hclaudio');
+    const criado = await request(app)
+      .post('/api/pontos')
+      .set('Cookie', editor)
+      .send({ nome: 'PONTO TESTE', tipo: 'energia', rateio: [{ predio: 'AREOLINO DE ABREU', parte: 100 }] });
+    expect(criado.status).toBe(201);
+
+    const leitor = await cookieDe(app, 'smousinho');
+    expect((await request(app).get('/api/rateio?ano=2026').set('Cookie', leitor)).status).toBe(200);
+    const res = await request(app).put(`/api/pontos/${criado.body.id}`).set('Cookie', leitor).send({ rateio: [] });
+    expect(res.status).toBe(403);
+    const depois = await request(app).get('/api/pontos').set('Cookie', leitor);
+    expect(depois.body[0].rateio).toEqual([{ predio: 'AREOLINO DE ABREU', parte: 100 }]);
+  });
+});

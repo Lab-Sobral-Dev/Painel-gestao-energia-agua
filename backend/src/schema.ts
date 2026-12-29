@@ -10,6 +10,14 @@ CREATE TABLE IF NOT EXISTS ponto (
   UNIQUE (nome, tipo)
 );
 
+-- Um ponto pode atender mais de um prédio; "parte" é a fatia do valor dele que cabe a cada um.
+CREATE TABLE IF NOT EXISTS ponto_rateio (
+  ponto_id INTEGER NOT NULL REFERENCES ponto(id) ON DELETE CASCADE,
+  predio TEXT NOT NULL,
+  parte REAL NOT NULL CHECK (parte > 0 AND parte <= 100),
+  PRIMARY KEY (ponto_id, predio)
+);
+
 CREATE TABLE IF NOT EXISTS fornecedor (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nome TEXT NOT NULL UNIQUE

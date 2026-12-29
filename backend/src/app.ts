@@ -8,6 +8,7 @@ import { pontosRouter } from './routes/pontos';
 import { fornecedoresRouter } from './routes/fornecedores';
 import { lancamentosRouter } from './routes/lancamentos';
 import { dashboardRouter } from './routes/dashboard';
+import { rateioRouter } from './routes/rateio';
 import { authRouter, cabecalhoFrame, exigirSessao, type ConfigAcoplamento } from './acoplamento';
 
 export function createApp(
@@ -28,6 +29,7 @@ export function createApp(
   app.use('/api/fornecedores', fornecedoresRouter(db));
   app.use('/api/lancamentos', lancamentosRouter(db));
   app.use('/api/dashboard', dashboardRouter(db));
+  app.use('/api/rateio', rateioRouter(db));
   app.use('/api', (_req, res) => {
     res.status(404).json({ erro: 'Rota não encontrada' });
   });

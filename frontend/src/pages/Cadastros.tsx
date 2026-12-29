@@ -1,9 +1,90 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { Aviso, Badge, Botao, Campo, Cartao, Selecao } from '../components/ui';
-import type { Fornecedor, Ponto, Tipo } from '../types';
+import type { Fornecedor, ParteRateio, Ponto, Tipo } from '../types';
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Erro inesperado');
+
+// Mesmos prédios de backend/src/rateio.ts, que valida o valor enviado.
+const PREDIOS_RATEIO: Record<Tipo, string[]> = {
+  energia: ['BENTO LEÃO 25', 'BENTO LEÃO 25A', 'AREOLINO DE ABREU'],
+  agua: ['BENTO LEÃO 25A', 'AREOLINO DE ABREU'],
+};
+
+// Divide 100% igualmente; a sobra do arredondamento fica no primeiro.
+function dividirIgual(predios: string[]): Record<string, string> {
+  const base = Math.floor(10000 / predios.length) / 100;
+  const sobra = Math.round((100 - base * predios.length) * 100) / 100;
+  return Object.fromEntries(predios.map((p, i) => [p, String(i === 0 ? Math.round((base + sobra) * 100) / 100 : base)]));
+}
+
+function EditorRateio({ ponto, salvar }: { ponto: Ponto; salvar: (rateio: ParteRateio[]) => void }) {
+  const [partes, setPartes] = useState<Record<string, string> | null>(null);
+
+  if (!partes) {
+    const resumo = ponto.rateio.map((r) => `${r.predio} ${r.parte.toLocaleString('pt-BR')}%`).join(' + ');
+    return (
+      <Botao variante="secundario" onClick={() => setPartes(Object.fromEntries(ponto.rateio.map((r) => [r.predio, String(r.parte)])))}>
+        {resumo || 'Não entra'}
+      </Botao>
+    );
+  }
+
+  const opcoes = PREDIOS_RATEIO[ponto.tipo];
+  const rateio = opcoes.filter((p) => p in partes).map((predio) => ({ predio, parte: Number(partes[predio]) }));
+  const soma = Math.round(rateio.reduce((s, r) => s + r.parte, 0) * 100) / 100;
+  const valido = rateio.length === 0 || (soma === 100 && rateio.every((r) => r.parte > 0));
+
+  return (
+    <div className="space-y-2">
+      {opcoes.map((predio) => (
+        <div key={predio} className="flex items-center justify-between gap-3">
+          <label className="flex items-center gap-2 whitespace-nowrap text-slate-700">
+            <input
+              type="checkbox"
+              className="accent-orange-600"
+              checked={predio in partes}
+              onChange={(e) => setPartes(dividirIgual(opcoes.filter((p) => (p === predio ? e.target.checked : p in partes))))}
+            />
+            {predio}
+          </label>
+          {predio in partes && (
+            <span className="flex items-center gap-1 text-slate-500">
+              <Campo
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                aria-label={`Parte de ${predio}`}
+                className="w-20 text-right"
+                value={partes[predio]}
+                onChange={(e) => setPartes({ ...partes, [predio]: e.target.value })}
+              />
+              %
+            </span>
+          )}
+        </div>
+      ))}
+      <p className={`text-xs ${valido ? 'text-slate-500' : 'text-red-700'}`}>
+        {rateio.length === 0 ? 'Nenhum marcado: não entra no rateio.' : `Soma: ${soma.toLocaleString('pt-BR')}% (precisa ser 100%)`}
+      </p>
+      <div className="flex gap-2">
+        <Botao
+          disabled={!valido}
+          onClick={() => {
+            salvar(rateio);
+            setPartes(null);
+          }}
+        >
+          Salvar rateio
+        </Botao>
+        <Botao variante="secundario" onClick={() => setPartes(null)}>
+          Cancelar
+        </Botao>
+      </div>
+    </div>
+  );
+}
 
 type Executar = (acao: () => Promise<unknown>) => Promise<void>;
 
@@ -80,6 +161,7 @@ function SecaoPontos({ pontos, executar }: { pontos: Ponto[]; executar: Executar
               <th className="px-3 py-2 font-medium text-slate-600">Matrícula</th>
               <th className="px-3 py-2 font-medium text-slate-600">Hidrômetro</th>
               <th className="px-3 py-2 font-medium text-slate-600">Localização</th>
+              <th className="px-3 py-2 font-medium text-slate-600">Prédios no rateio</th>
               <th className="px-3 py-2 font-medium text-slate-600">Situação</th>
               <th className="px-3 py-2"></th>
             </tr>
@@ -95,6 +177,9 @@ function SecaoPontos({ pontos, executar }: { pontos: Ponto[]; executar: Executar
                   <td className="px-3 py-1.5 text-slate-600">{p.matricula ?? ''}</td>
                   <td className="px-3 py-1.5 text-slate-600">{p.hidrometro ?? ''}</td>
                   <td className="px-3 py-1.5 text-slate-600">{p.localizacao ?? ''}</td>
+                  <td className="px-3 py-1.5">
+                    <EditorRateio ponto={p} salvar={(rateio) => executar(() => api.pontos.atualizar(p.id, { rateio }))} />
+                  </td>
                   <td className="px-3 py-1.5">
                     <Badge tom={p.ativo ? 'verde' : 'cinza'}>{p.ativo ? 'Ativo' : 'Inativo'}</Badge>
                   </td>
@@ -142,6 +227,7 @@ function EditarPonto({ ponto, aoFechar, executar }: { ponto: Ponto; aoFechar: ()
       <td className="px-3 py-1.5">
         <Campo value={localizacao} onChange={(e) => setLocalizacao(e.target.value)} />
       </td>
+      <td className="px-3 py-1.5 text-slate-600">{ponto.rateio.map((r) => r.predio).join(' + ') || 'Não entra'}</td>
       <td></td>
       <td className="space-x-2 px-3 py-1.5 text-right">
         <Botao

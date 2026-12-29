@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { PERCENTUAIS } from '../rateio';
 import { gravarConsumo, gravarValor } from '../services/gravar';
 import type { DadosImportados } from './lerPlanilha';
 
@@ -25,7 +26,11 @@ export function gravarDados(db: Database.Database, ano: number, dados: DadosImpo
     const ex = db.prepare('SELECT id FROM ponto WHERE nome = ? AND tipo = ?').get(nome, tipo) as { id: number } | undefined;
     if (ex) return ex.id;
     resumo.pontosCriados++;
-    return Number(db.prepare('INSERT INTO ponto (nome, tipo) VALUES (?, ?)').run(nome, tipo).lastInsertRowid);
+    const id = Number(db.prepare('INSERT INTO ponto (nome, tipo) VALUES (?, ?)').run(nome, tipo).lastInsertRowid);
+    if (tipo === 'energia' && nome in PERCENTUAIS.energia) {
+      db.prepare('INSERT INTO ponto_rateio (ponto_id, predio, parte) VALUES (?, ?, 100)').run(id, nome);
+    }
+    return id;
   };
   const fornecedorId = (nome: string): number => {
     const ex = db.prepare('SELECT id FROM fornecedor WHERE nome = ?').get(nome) as { id: number } | undefined;
