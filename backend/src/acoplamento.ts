@@ -8,7 +8,8 @@ import { Router } from 'express';
  * token JWT HS256 de 60s em GET /api/auth/sso?token=... . Aqui o token vira uma sessão
  * em cookie, e todas as rotas /api passam a exigir essa sessão.
  *
- * Sem DOCKING_SECRET (uso local, sem Gestão) o painel continua aberto como antes.
+ * Sem DOCKING_SECRET (uso local, sem Gestão) o painel continua aberto como antes,
+ * exceto com NODE_ENV=production, em que o backend não sobe.
  */
 
 export const PRODUTO = 'painel-energia-agua';
@@ -32,6 +33,9 @@ function loginsDaLista(bruto: string | undefined): ReadonlySet<string> {
 }
 
 export function configDoAmbiente(env: NodeJS.ProcessEnv = process.env): ConfigAcoplamento {
+  if (env.NODE_ENV === 'production' && !env.DOCKING_SECRET) {
+    throw new Error('DOCKING_SECRET é obrigatório em produção: sem ele o painel ficaria aberto, sem login.');
+  }
   return {
     dockingSecret: env.DOCKING_SECRET || undefined,
     sessionSecret: env.SESSION_SECRET || undefined,

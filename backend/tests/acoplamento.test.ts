@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
-import { PRODUTO, verificarToken, type ConfigAcoplamento } from '../src/acoplamento';
+import { PRODUTO, configDoAmbiente, verificarToken, type ConfigAcoplamento } from '../src/acoplamento';
 import { openDb } from '../src/db';
 
 const cfg: ConfigAcoplamento = {
@@ -182,5 +182,17 @@ describe('rateio atrás do acoplamento', () => {
     expect(res.status).toBe(403);
     const depois = await request(app).get('/api/pontos').set('Cookie', leitor);
     expect(depois.body[0].rateio).toEqual([{ predio: 'AREOLINO DE ABREU', parte: 100 }]);
+  });
+});
+
+describe('configDoAmbiente sem DOCKING_SECRET', () => {
+  it('recusa subir em produção', () => {
+    expect(() => configDoAmbiente({ NODE_ENV: 'production' })).toThrow(/DOCKING_SECRET/);
+    expect(() => configDoAmbiente({ NODE_ENV: 'production', DOCKING_SECRET: '' })).toThrow(/DOCKING_SECRET/);
+  });
+
+  it('continua aberto fora de produção e sobe em produção com o segredo', () => {
+    expect(configDoAmbiente({}).dockingSecret).toBeUndefined();
+    expect(configDoAmbiente({ NODE_ENV: 'production', DOCKING_SECRET: 's' }).dockingSecret).toBe('s');
   });
 });

@@ -6,8 +6,8 @@ import { openDb } from './db';
 const porta = Number(process.env.PORT ?? 3000);
 const arquivo = process.env.DB_PATH ?? path.resolve(__dirname, '..', 'dados.sqlite');
 
-const db = openDb(arquivo);
 const acoplamento = configDoAmbiente();
+const db = openDb(arquivo);
 const app = createApp(db, { staticDir: path.resolve(__dirname, '../../frontend/dist'), acoplamento });
 
 app.listen(porta, '0.0.0.0', () => {

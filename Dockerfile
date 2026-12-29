@@ -13,8 +13,8 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Banco SQLite no volume /data (não apagar). Sem DOCKING_SECRET o painel fica aberto:
-# em produção sempre passar DOCKING_SECRET (mesmo valor do Gestão SBR) via --env-file.
+# Banco SQLite no volume /data (não apagar). Sem DOCKING_SECRET o container não inicia:
+# passar o mesmo valor do Gestão SBR via --env-file.
 ENV NODE_ENV=production PORT=3000 DB_PATH=/data/dados.sqlite
 RUN mkdir /data && chown node:node /data
 VOLUME /data
